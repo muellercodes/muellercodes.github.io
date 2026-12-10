@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1E4D3B">
+<title>Sears Island trail guide (prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--ink:#16211C;--spruce:#1E4D3B;--muted:#55635B;--body:#33443A;--ground:#F3F5F1;--line:#DCE3DC;--blaze:#C2410C;--blaze-bg:#FFEDD5;--blaze-ink:#7C2D12;--tabh:64px;--safe:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:Inter,system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--ground);overflow:hidden;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--spruce)}
+h1,h2,h3{font-family:'Space Grotesk',Inter,system-ui,sans-serif;margin:0}
+[hidden]{display:none!important}
+#map{position:fixed;left:0;right:0;top:0;bottom:calc(var(--tabh) + var(--safe));z-index:0;background:#CFE3EA}
+#top{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:500;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+.notice{background:var(--blaze-bg);color:var(--blaze-ink);border-radius:12px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;box-shadow:0 2px 8px rgba(22,33,28,.18)}
+.notice span{flex:1}
+.x{flex:none;width:44px;height:44px;border:0;background:transparent;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{border:0;border-radius:999px;padding:0 14px;height:40px;font-size:13px;font-weight:500;background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(22,33,28,.25)}
+.chip[aria-pressed=true]{background:var(--spruce);color:#fff}
+#locate{margin-left:auto;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:#2563EB;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(22,33,28,.3)}
+#locate[aria-pressed=true]{background:#2563EB;color:#fff}
+#toast{background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;font-size:13px;line-height:1.45;box-shadow:0 2px 8px rgba(22,33,28,.3);overflow-wrap:anywhere}
+#card{position:fixed;left:12px;right:12px;bottom:calc(var(--tabh) + var(--safe) + 30px);z-index:600;max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 4px 16px rgba(22,33,28,.25);max-height:55vh;overflow-y:auto}
+#card .head{display:flex;gap:12px;align-items:flex-start}
+#card img{flex:none;width:84px;height:84px;border-radius:10px;object-fit:cover;background:#E3E8E2}
+#card .x{margin:-8px -10px 0 auto}
+.kicker{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#9A3412}
+.t{font-size:19px;font-weight:700;line-height:1.25}
+.sci{font-size:13px;font-style:italic;color:var(--muted)}
+.p{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--body)}
+.meta{margin:8px 0 0;font-size:13px;line-height:1.45;color:var(--muted)}
+.dist{margin:8px 0 0;font-size:13px;font-weight:600;color:#1D4ED8}
+.btn{display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 16px;border-radius:12px;border:1.5px solid var(--spruce);background:#fff;color:var(--spruce);font-size:15px;font-weight:600;text-decoration:none}
+.btn.solid{background:var(--spruce);color:#fff}
+#panel{position:fixed;left:0;right:0;top:0;bottom:calc(var(--tabh) + var(--safe));z-index:700;background:var(--ground);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.wrap{max-width:560px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 24px;display:flex;flex-direction:column;gap:12px}
+.wrap h1{font-size:28px}
+.lede{margin:2px 0 0;font-size:13px;line-height:1.45;color:var(--muted)}
+.seg{display:flex;background:#E3E8E2;border-radius:10px;padding:3px}
+.seg button{flex:1;height:40px;border:0;border-radius:8px;background:transparent;font-size:13px;font-weight:500;color:#46544C}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600}
+.list{display:flex;flex-direction:column}
+.item{display:flex;align-items:center;gap:12px;padding:10px 0;border:0;border-bottom:1px solid #E3E8E2;background:transparent;text-align:left;width:100%;min-height:48px}
+.item:last-child{border-bottom:0}
+.item .nm{display:block;font-size:15px;font-weight:600;line-height:1.3}
+.item .sub{display:block;font-size:13px;line-height:1.4;color:var(--muted)}
+.item .end{margin-left:auto;flex:none;font-size:13px;font-weight:600;white-space:nowrap}
+.sw{flex:none;width:22px;height:0;border-top:3px dotted #2F7D5B}
+.sw.gravel{border-top:3px dashed #A67C52}.sw.paved{border-top:3px solid #7B8794}.sw.shore{border-top:3px dotted #2563EB}
+.ring{flex:none;width:24px;height:24px;border-radius:50%;border:2.5px dashed}
+.ring.ok{border-style:solid}
+.tag{margin-left:auto;flex:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600}
+.cardbox{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 1px 4px rgba(22,33,28,.12);display:flex;flex-direction:column;gap:6px}
+.cardbox h2{font-size:16px}
+.cardbox .p{margin:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:0;padding:0;list-style:none;font-size:13px;line-height:1.45}
+.two li{display:flex;gap:8px}
+.two li::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--spruce);margin-top:7px}
+.fine{font-size:12px;line-height:1.5;color:var(--muted);margin:0}
+#tabs{position:fixed;left:0;right:0;bottom:0;height:calc(var(--tabh) + var(--safe));padding-bottom:var(--safe);z-index:800;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center}
+#tabs button{flex:1;max-width:120px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:var(--muted)}
+#tabs button[aria-current=page]{color:var(--spruce);font-weight:600}
+.pin{display:flex;align-items:center;justify-content:center}
+.pin i{display:block;width:16px;height:16px;border-radius:50%;border:2.5px dashed;background-clip:padding-box;box-shadow:0 0 0 2px rgba(255,255,255,.9)}
+.pin i.ok{border-style:solid}
+.pin b{display:block;width:20px;height:20px;border-radius:50%;background:var(--ink);border:3px solid #fff;box-shadow:0 1px 4px rgba(22,33,28,.5)}
+.me{width:18px;height:18px;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 2px rgba(37,99,235,.35),0 1px 4px rgba(0,0,0,.4)}
+.leaflet-container{font-family:inherit}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of Sears Island"></div>
+
+<div id="top">
+  <div class="notice" id="hunting" hidden>
+    <span>Hunting season through December 31. Wear blaze orange.</span>
+    <button class="x" id="hunting-x" aria-label="Dismiss notice"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="row">
+    <button class="chip" id="chip-flora" aria-pressed="true">Flora</button>
+    <button class="chip" id="chip-places" aria-pressed="true">Places</button>
+    <button class="chip" id="chip-only" hidden></button>
+    <button id="locate" aria-pressed="false" aria-label="Show my location"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+  </div>
+  <div id="toast" role="status" hidden></div>
+</div>
+
+<section id="card" aria-live="polite" hidden></section>
+<main id="panel" hidden></main>
+
+<nav id="tabs" aria-label="Main">
+  <button data-tab="map" aria-current="page"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Map</button>
+  <button data-tab="trails"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg>Trails</button>
+  <button data-tab="flora"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14zM5 19l8-8"/></svg>Flora</button>
+  <button data-tab="events"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Events</button>
+  <button data-tab="visit"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Visit</button>
+</nav>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- The flora survey's published data. Sets window.PLANT_DB. Same file the survey site reads, so this page stays current with the pipeline. -->
+<script src="https://muellercodes.github.io/sears-island-flora/app/data.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* ---------- content ---------- */
+// Trail names, lengths and descriptions: Friends of Sears Island trail guide.
+const TRAILS = [
+  {name:'Homestead Trail', len:'0.7 mi', kind:'trail', sub:'Roots, rocks and bog bridges', text:'Starts at an apple tree on the northeast beach. Stone walls and large old trees line the way. A side path leads to the remains of an old farmhouse and on to the eastern beach (0.32 mi). A connector from Jetty Road avoids the beach at high tide.'},
+  {name:'Eastern Ledges Trail', len:'0.75 mi', kind:'trail', sub:'Forest and fern fields. Steep drop-offs.', text:'Turns east off Tower Road about a mile from the gate. About 0.4 mi through forest and fern fields to the eastern ledges, then about 0.35 mi north above the shore. Watch the drop-offs and the tide.'},
+  {name:'Cliff Trail', len:'1 mi', kind:'trail', sub:'Above the eastern shore. Rope handrails.', text:'Just over a mile above the eastern shore, linking the Eastern Ledges Trail to the Southern Shore Trail. Woods, meadows, cliff views, and a steep ravine with rope handrails.'},
+  {name:'Loop Trail', len:'0.4 mi', kind:'trail', sub:'Flat, lined with balsam fir', text:'A flat loop that starts and ends on Tower Road.'},
+  {name:'Southern Shore Trail', len:'0.35 mi', kind:'trail', sub:'Down to a rocky beach', text:'Formerly the Blue Trail. Leads to a mostly rocky beach with views to the east. A good picnic spot.'},
+  {name:'Summer Homestead Loop', len:'Short', kind:'trail', sub:'Sears family homestead site. Open well.', text:'A short loop off Tower Road, just past the Southern Shore Trail, around the site of the Sears family summer homestead. Foundation stones remain. Watch for the open well.'},
+  {name:'Scenic Lookout Trail', len:'0.25 mi', kind:'trail', sub:'Easy walk to the southern tip', text:'Starts just before the cell tower. Ends about 50 feet above the water with a view over Penobscot Bay. No shore access.'},
+  {name:'Western Shore Trail', len:'0.6 mi', kind:'trail', sub:'Crosses a stream to the west shore', text:'Formerly the Green Trail. Starts near the gate. You can walk back along the shore at half tide or lower.'},
+  {name:'Jetty Road', len:'1.5 mi', kind:'paved', sub:'Mostly paved, gentle grade', text:'Leads to the jetty on the western shore. The easiest walking on the island. A short climb at the end reaches a birch-lined clearing with a view down the bay.'},
+  {name:'Tower Road', len:'2 mi', kind:'gravel', sub:'Gravel road to the south end', text:'Branches left off Jetty Road and runs to the cell tower at the south end, about 2 miles from the gate. Most trails start from it.'},
+  {name:'Shoreline', len:'5 mi', kind:'shore', sub:'Around the island. Check the tide first.', text:'About 5 miles around the whole island. Some stretches cannot be passed at high tide because of steep banks.'}
+];
+// Only the kiosk has a surveyed position so far (the trail sign's published coordinates).
+// The others get a pin once someone records the spot on site.
+const PLACES = [
+  {name:'Trail kiosk', kicker:'Start here', ll:[44.456233,-68.8819], text:'Park along the causeway and walk past the gate. The kiosk has the trail map and a short history of the island.'},
+  {name:'Old farmhouse remains', kicker:'Historic site, Homestead Trail', text:"A granite foundation beside the trail is what remains of a farmhouse from the island's farming years. Sears Island was farmed through the 1800s and into the early 1900s. The last buildings came down in 1934."},
+  {name:'Sears summer homestead', kicker:'Historic site, south end', text:'Foundation stones mark where the Sears family built a summer home in 1853. It burned about 40 years later. Watch for the open well.'},
+  {name:'Butterfly field', kicker:'Field', text:'[FOSI: what grows here and when to visit]'},
+  {name:'Eastern ledges', kicker:'Shore', text:'Stone ledges and outcrops on the eastern shore. Steep drop-offs. Mind the tide.'},
+  {name:'Scenic lookout', kicker:'View, south end', text:'The southern tip of the island, about 50 feet above the water, looking over Penobscot Bay.'},
+  {name:'Jetty', kicker:'Western shore', text:'The end of Jetty Road. A short climb reaches a birch-lined clearing with a view down the bay.'},
+  {name:'Legacy trees', kicker:'Trees', text:'Large old trees stand along the Homestead Trail. [FOSI: which trees, and where]'}
+];
+const EVENTS = [
+  {title:'20th Anniversary Party', start:'2026-12-11T17:00:00-05:00', end:'2026-12-11T19:00:00-05:00', where:'Waldo County Shrine Club, 20 Northport Avenue, Belfast', note:'Suggested donation $15. Food and drink included.', url:'https://friendsofsearsisland.org/event/party/'}
+];
+const STATUS = {
+  native:{label:'Native', color:'#2F7D5B', bg:'#DCEBE2', ink:'#1E4D3B', group:'native'},
+  introduced:{label:'Introduced', color:'#5B7083', bg:'#DFE6EC', ink:'#33475A', group:'introduced'},
+  invasive:{label:'Invasive', color:'#C2410C', bg:'#FFEDD5', ink:'#7C2D12', group:'invasive'},
+  regulated:{label:'Invasive', color:'#C2410C', bg:'#FFEDD5', ink:'#7C2D12', group:'invasive'},
+  unknown:{label:'Unsure', color:'#8A6D1B', bg:'#F1E9C9', ink:'#5C4A0F', group:'unknown'}
+};
+const ISLAND = [44.4433,-68.8773];
+const ISLAND_BOUNDS = [[44.4265,-68.895],[44.4615,-68.862]];
+const FLORA_SITE = 'https://muellercodes.github.io/sears-island-flora/';
+
+/* ---------- helpers ---------- */
+const $ = (s, r) => (r || document).querySelector(s);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (props || {})) {
+    const v = props[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+function meters(a, b) {
+  const R = 6371000, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+function fmtDist(m) {
+  if (m < 160) return Math.max(10, Math.round(m * 3.28084 / 10) * 10) + ' ft';
+  const mi = m / 1609.344;
+  return (mi < 10 ? mi.toFixed(1) : Math.round(mi)) + ' mi';
+}
+let toastTimer = null;
+function toast(msg, ms) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms || 6000);
+}
+const closeIcon = () => { const s = h('span'); s.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'; return s.firstChild; };
+
+/* ---------- map ---------- */
+const map = L.map('map', {zoomControl:false}).fitBounds(ISLAND_BOUNDS);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+L.control.scale({imperial:true, metric:true, position:'bottomleft'}).addTo(map);
+const floraLayer = L.layerGroup().addTo(map), placeLayer = L.layerGroup().addTo(map);
+
+/* ---------- flora survey data ---------- */
+const DB = window.PLANT_DB && Array.isArray(window.PLANT_DB.observations) ? window.PLANT_DB : null;
+const speciesById = {};
+if (DB) for (const s of DB.species || []) speciesById[s.id] = s;
+const CHECKED = {confirmed:1, corrected:1};
+function speciesOf(o) {                     // a person's correction wins over the model's answer
+  const v = o.verified || {};
+  let id = v.status === 'corrected' && v.species_id ? v.species_id : o.species_id;
+  if (v.status === 'rejected') id = null;
+  if (id && speciesById[id]) return speciesById[id];
+  for (const a of o.also || []) if (speciesById[a]) return speciesById[a];
+  return null;
+}
+const records = [];
+if (DB) for (const o of DB.observations) {
+  const lat = parseFloat(o.lat), lon = parseFloat(o.lon), sp = speciesOf(o);
+  if (!sp || !isFinite(lat) || !isFinite(lon)) continue;
+  records.push({o, sp, ll:[lat, lon], checked:!!CHECKED[(o.verified || {}).status], st:STATUS[sp.origin_status] || STATUS.unknown});
+}
+let onlySpecies = null;
+function drawFlora() {
+  floraLayer.clearLayers();
+  for (const r of records) {
+    if (onlySpecies && r.sp.id !== onlySpecies) continue;
+    const icon = L.divIcon({className:'pin', iconSize:[30,30], html:'<i class="' + (r.checked ? 'ok' : '') + '" style="border-color:' + r.st.color + ';background-color:' + r.st.color + '99"></i>'});
+    L.marker(r.ll, {icon, title:r.sp.common, alt:r.sp.common}).on('click', () => openRecord(r)).addTo(floraLayer);
+  }
+  const chip = $('#chip-only');
+  chip.hidden = !onlySpecies;
+  if (onlySpecies) chip.textContent = 'Showing ' + speciesById[onlySpecies].common + ' (show all)';
+}
+function openRecord(r) {
+  const taken = (r.o.taken || '').slice(0, 10);
+  openCard({
+    kicker:r.st.label + (r.sp.origin_status === 'regulated' ? ', state-regulated' : ''),
+    title:r.sp.common, sci:r.sp.scientific, img:r.o.thumb, ll:r.ll,
+    meta:(r.checked ? 'Checked in the field.' : 'Identified from a photo. Not yet checked in the field.') + (taken ? ' Photographed ' + taken + '.' : ''),
+    link:{href:FLORA_SITE, text:'Open the flora survey'}
+  });
+}
+function drawPlaces() {
+  placeLayer.clearLayers();
+  for (const p of PLACES) if (p.ll) {
+    L.marker(p.ll, {icon:L.divIcon({className:'pin', iconSize:[34,34], html:'<b></b>'}), title:p.name, alt:p.name, zIndexOffset:500})
+      .on('click', () => openPlace(p)).addTo(placeLayer);
+  }
+}
+function openPlace(p) { openCard({kicker:p.kicker, title:p.name, body:p.text, ll:p.ll, place:p}); }
+
+/* ---------- card ---------- */
+let cardLL = null;
+function openCard(c) {
+  const card = $('#card'); card.textContent = ''; cardLL = c.ll || null;
+  const text = h('div', {style:'flex:1;min-width:0'},
+    c.kicker && h('div', {class:'kicker'}, c.kicker), h('h2', {class:'t'}, c.title), c.sci && h('div', {class:'sci'}, c.sci));
+  card.append(h('div', {class:'head'},
+    c.img && h('img', {src:c.img, alt:'Photo of ' + c.title, loading:'lazy'}), text,
+    h('button', {class:'x', 'aria-label':'Close', onclick:closeCard}, closeIcon())));
+  if (c.body) card.append(h('p', {class:'p'}, c.body));
+  if (c.meta) card.append(h('p', {class:'meta'}, c.meta));
+  card.append(h('p', {class:'dist', id:'card-dist', hidden:true}));
+  if (c.place && !c.place.ll) card.append(
+    h('p', {class:'meta'}, 'Not on the map yet. If you are standing at this spot, record it so the pin can be placed.'),
+    h('button', {class:'btn', style:'margin-top:8px;width:100%', onclick:() => recordSpot(c.place)}, 'Record this spot'));
+  if (c.link) card.append(h('p', {class:'meta'}, h('a', {href:c.link.href, target:'_blank', rel:'noopener'}, c.link.text)));
+  card.hidden = false; updateCardDist();
+}
+function closeCard() { $('#card').hidden = true; cardLL = null; }
+function updateCardDist() {
+  const el = $('#card-dist'); if (!el) return;
+  const show = !!(cardLL && fix && fix.onIsland);
+  el.hidden = !show; if (show) el.textContent = fmtDist(meters(fix.ll, cardLL)) + ' from you';
+}
+
+/* ---------- GPS ---------- */
+let fix = null, watchId = null, follow = false, meDot = null, meRing = null, farTold = false;
+function setFollow(on) { follow = on; $('#locate').setAttribute('aria-pressed', String(on)); }
+function locate() {
+  if (!('geolocation' in navigator)) { toast('This browser cannot share your location.'); return; }
+  setFollow(true);
+  if (watchId !== null) { if (fix) centerOnMe(); return; }
+  toast('Finding your location.');
+  watchId = navigator.geolocation.watchPosition(onFix, onGeoError, {enableHighAccuracy:true, maximumAge:5000, timeout:20000});
+}
+function centerOnMe() {
+  if (!fix) return;
+  if (fix.onIsland) map.setView(fix.ll, Math.max(map.getZoom(), 17));
+  else { setFollow(false); toast('You are about ' + fmtDist(meters(fix.ll, ISLAND)) + ' from Sears Island. Your dot will follow you on the map once you are there.', 9000); }
+}
+function onFix(p) {
+  const ll = [p.coords.latitude, p.coords.longitude], acc = p.coords.accuracy || 0;
+  fix = {ll, acc, onIsland:meters(ll, ISLAND) < 4000};
+  if (!meDot) {
+    meRing = L.circle(ll, {radius:acc, color:'#2563EB', weight:1, fillColor:'#2563EB', fillOpacity:.12, interactive:false}).addTo(map);
+    meDot = L.marker(ll, {icon:L.divIcon({className:'', iconSize:[18,18], html:'<div class="me"></div>'}), interactive:false, keyboard:false, zIndexOffset:1000}).addTo(map);
+  } else { meDot.setLatLng(ll); meRing.setLatLng(ll).setRadius(acc); }
+  if (/^Finding/.test($('#toast').textContent)) $('#toast').hidden = true;
+  if (follow) { if (fix.onIsland) centerOnMe(); else if (!farTold) { farTold = true; centerOnMe(); } }
+  updateCardDist();
+}
+function onGeoError(e) {
+  setFollow(false);
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  toast(e.code === 1 ? 'Location is turned off for this page. Allow it in your browser settings to see your dot on the map.' : 'Could not get a GPS fix. Try again where you have open sky.', 9000);
+}
+// Stand at a place that has no pin yet and copy its coordinates to send in.
+function recordSpot(place) {
+  if (!fix) { locate(); toast('Turn on location, wait for your dot, then tap Record this spot again.', 9000); return; }
+  const line = place.name + ': ' + fix.ll[0].toFixed(6) + ', ' + fix.ll[1].toFixed(6) + ' (GPS accurate to about ' + Math.round(fix.acc) + ' m)';
+  const done = () => toast('Copied. Paste it into a message to Andrew: ' + line, 12000);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(line).then(done, () => toast(line, 20000));
+  else toast(line, 20000);
+}
+
+/* ---------- panels ---------- */
+function showTab(tab) {
+  for (const b of document.querySelectorAll('#tabs button')) {
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  const panel = $('#panel');
+  if (tab === 'map') { panel.hidden = true; setTimeout(() => map.invalidateSize(), 0); return; }
+  panel.textContent = ''; panel.append(PANELS[tab]()); panel.hidden = false; panel.scrollTop = 0;
+}
+function head(title, lede) { return h('div', null, h('h1', null, title), lede && h('p', {class:'lede'}, lede)); }
+function showOnMap(fn) { showTab('map'); setTimeout(fn, 30); }
+
+let trailsMode = 'trails';
+function trailsPanel() {
+  const list = h('div', {class:'list'});
+  if (trailsMode === 'trails') for (const t of TRAILS) {
+    list.append(h('button', {class:'item', onclick:() => showOnMap(() => openCard({kicker:t.len === 'Short' ? 'Short loop' : t.len, title:t.name, body:t.text}))},
+      h('span', {class:'sw ' + (t.kind === 'trail' ? '' : t.kind)}), h('span', null, h('span', {class:'nm'}, t.name), h('span', {class:'sub'}, t.sub)), h('span', {class:'end'}, t.len)));
+  } else for (const p of PLACES) {
+    list.append(h('button', {class:'item', onclick:() => showOnMap(() => { openPlace(p); if (p.ll) map.setView(p.ll, 17); })},
+      h('span', null, h('span', {class:'nm'}, p.name), h('span', {class:'sub'}, p.kicker)), h('span', {class:'end', style:p.ll ? '' : 'font-weight:500;color:#55635B'}, p.ll ? 'On map' : 'Needs a pin')));
+  }
+  const seg = (mode, label) => h('button', {'aria-pressed':String(trailsMode === mode), onclick:() => { trailsMode = mode; showTab('trails'); }}, label);
+  return h('div', {class:'wrap'}, head('Trails', 'Tap a route for its description.'),
+    h('div', {class:'seg'}, seg('trails', 'Trails and roads'), seg('places', 'Places')), list);
+}
+
+let floraFilter = 'all';
+function floraPanel() {
+  if (!DB) return h('div', {class:'wrap'}, head('Flora survey'), h('p', {class:'p'}, 'The survey data could not be loaded. ', h('a', {href:FLORA_SITE}, 'Open the flora survey site')));
+  const counts = {}, groups = {all:0, native:0, introduced:0, invasive:0, unknown:0};
+  for (const r of records) counts[r.sp.id] = (counts[r.sp.id] || 0) + 1;
+  const species = (DB.species || []).slice().sort((a, b) => a.common.localeCompare(b.common));
+  for (const s of species) { groups.all++; groups[(STATUS[s.origin_status] || STATUS.unknown).group]++; }
+  const chip = (key, label) => h('button', {class:'chip', 'aria-pressed':String(floraFilter === key), onclick:() => { floraFilter = key; showTab('flora'); }}, label + ' ' + groups[key]);
+  const list = h('div', {class:'list'});
+  for (const s of species) {
+    const st = STATUS[s.origin_status] || STATUS.unknown, n = counts[s.id] || 0;
+    if (floraFilter !== 'all' && st.group !== floraFilter) continue;
+    list.append(h('button', {class:'item', disabled:n === 0, onclick:() => showOnMap(() => {
+        onlySpecies = s.id; $('#chip-flora').setAttribute('aria-pressed', 'true'); map.addLayer(floraLayer); drawFlora();
+        const pts = records.filter(r => r.sp.id === s.id).map(r => r.ll);
+        if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.4), {maxZoom:18});
+      })},
+      h('span', {class:'ring', style:'border-color:' + st.color}),
+      h('span', null, h('span', {class:'nm'}, s.common), h('span', {class:'sub', style:'font-style:italic'}, s.scientific)),
+      h('span', {class:'tag', style:'background:' + st.bg + ';color:' + st.ink}, st.label)));
+  }
+  return h('div', {class:'wrap'},
+    head('Flora survey', groups.all + ' species recorded so far. Every record is a lead until someone checks it in the field. Tap a plant to see where it was photographed.'),
+    h('div', {class:'row'}, chip('all', 'All'), chip('native', 'Native'), chip('introduced', 'Introduced'), chip('invasive', 'Invasive'), chip('unknown', 'Unsure')),
+    list,
+    h('p', {class:'fine'}, 'A dashed ring means the plant was identified from a photo and has not been checked in the field. Survey data updated ' + (DB.generated || '') + '.'),
+    h('a', {class:'btn', href:FLORA_SITE, target:'_blank', rel:'noopener'}, 'Open the full flora survey'));
+}
+
+function eventsPanel() {
+  const now = Date.now(), tz = 'America/New_York', wrap = h('div', {class:'wrap'}, head('Events', 'Friends of Sears Island programs and gatherings.'));
+  const upcoming = EVENTS.filter(e => new Date(e.end).getTime() > now);
+  for (const e of upcoming) {
+    const s = new Date(e.start), en = new Date(e.end), tm = d => d.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit', timeZone:tz});
+    wrap.append(h('div', {class:'cardbox'},
+      h('div', {class:'kicker'}, s.toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', timeZone:tz})),
+      h('h2', {style:'font-size:19px'}, e.title),
+      h('p', {class:'p'}, tm(s) + ' to ' + tm(en)), h('p', {class:'p'}, e.where), e.note && h('p', {class:'p', style:'color:#55635B'}, e.note),
+      h('a', {class:'btn solid', style:'margin-top:6px', href:e.url, target:'_blank', rel:'noopener'}, 'Details and RSVP')));
+  }
+  if (!upcoming.length) wrap.append(h('div', {class:'cardbox'}, h('p', {class:'p'}, 'Nothing is on the calendar right now.')));
+  wrap.append(
+    h('div', {class:'cardbox'}, h('h2', null, 'Guided walks'), h('p', {class:'p'}, 'Free guided nature walks run each summer.')),
+    h('a', {class:'btn', href:'https://friendsofsearsisland.org/events/', target:'_blank', rel:'noopener'}, 'See the full calendar'),
+    h('a', {class:'btn', href:'https://mailchi.mp/ee12d42ba102/email-sign-up', target:'_blank', rel:'noopener'}, 'Get the email newsletter'));
+  return wrap;
+}
+
+function huntingSeason() { const m = new Date().getMonth(); return m >= 9; }   // October 1 to December 31
+function visitPanel() {
+  const rules = ['No fires', 'Carry out your trash', 'No motor vehicles', 'Horses on roads only', 'Pets under control, waste picked up', 'No camping or overnight parking', 'Metal detectors on the beach only'];
+  return h('div', {class:'wrap'}, head('Visit', 'Sears Island, Searsport, Maine. Free and open to all.'),
+    huntingSeason() && h('div', {class:'notice', style:'padding:12px 16px;box-shadow:none;font-size:14px;line-height:1.45'}, h('span', null, h('strong', null, 'Hunting season, October 1 to December 31. '), 'Wear blaze orange on the trails.')),
+    h('div', {class:'cardbox'}, h('h2', null, 'Getting here'), h('p', {class:'p'}, 'Park along the causeway and walk past the gate. The kiosk with a trail map is just inside.'),
+      h('a', {class:'btn', style:'margin-top:6px', href:'https://www.google.com/maps/dir/?api=1&destination=44.456233,-68.8819', target:'_blank', rel:'noopener'}, 'Directions')),
+    h('div', {class:'cardbox'}, h('h2', null, 'Before you go'),
+      h('p', {class:'p'}, h('strong', null, 'Tides. '), 'Check the tide before walking the shore. Some stretches cannot be passed at high tide.'),
+      h('p', {class:'p'}, h('strong', null, 'Ticks. '), 'Check for ticks after walking in the woods.')),
+    h('div', {class:'cardbox'}, h('h2', null, 'Island rules'), h('ul', {class:'two'}, rules.map(r => h('li', null, r)))),
+    h('a', {class:'btn solid', href:'https://friendsofsearsisland.org/support/#donate', target:'_blank', rel:'noopener'}, 'Donate to Friends of Sears Island'),
+    h('p', {class:'fine'}, "Friends of Sears Island is the nonprofit that manages the island's 601 conserved acres."),
+    h('p', {class:'fine'}, 'This page is a prototype built by Andrew Mueller for Friends of Sears Island. It is not an official FOSI publication. Plant identifications come from photographs and are unverified unless marked.'));
+}
+const PANELS = {trails:trailsPanel, flora:floraPanel, events:eventsPanel, visit:visitPanel};
+
+/* ---------- wiring ---------- */
+for (const b of document.querySelectorAll('#tabs button')) b.addEventListener('click', () => showTab(b.dataset.tab));
+$('#locate').addEventListener('click', locate);
+map.on('dragstart', () => setFollow(false));
+map.on('click', closeCard);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+function layerChip(id, layer) {
+  $(id).addEventListener('click', e => {
+    const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', String(on));
+    if (on) map.addLayer(layer); else map.removeLayer(layer);
+  });
+}
+layerChip('#chip-flora', floraLayer); layerChip('#chip-places', placeLayer);
+$('#chip-only').addEventListener('click', () => { onlySpecies = null; drawFlora(); map.fitBounds(ISLAND_BOUNDS); });
+if (huntingSeason()) $('#hunting').hidden = false;
+$('#hunting-x').addEventListener('click', () => { $('#hunting').hidden = true; });
+drawFlora(); drawPlaces();
+if (!DB) $('#chip-flora').hidden = true;
+window.__trailGuide = {records:records.length, species:Object.keys(speciesById).length};
+})();
+</script>
+</body>
+</html>
